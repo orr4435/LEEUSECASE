@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CitiCode · Sarasota Stormwater Intelligence</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:#f5f7fa;color:#1a1a2e;padding-bottom:80px}
+.header{background:linear-gradient(135deg,#0f4c81,#1a6ba0);color:#fff;padding:16px 18px;position:sticky;top:0;z-index:1000}
+.header h1{font-size:18px;font-weight:600}
+.header p{font-size:11px;opacity:.8;margin-top:2px}
+.search-box{padding:12px 16px;background:#fff;border-bottom:1px solid #e0e4ea}
+.search-box input{width:100%;padding:10px 14px;border:1px solid #d0d5dd;border-radius:10px;font-size:15px;background:#f9fafb;outline:none}
+.search-box input:focus{border-color:#0f4c81;background:#fff;box-shadow:0 0 0 3px rgba(15,76,129,.15)}
+.questions-grid{padding:12px 16px;display:grid;gap:8px}
+.q-btn{background:#fff;border:1px solid #e0e4ea;border-radius:12px;padding:12px 14px;font-size:13px;cursor:pointer;text-align:start;color:#1a1a2e;transition:all .15s;line-height:1.4}
+.q-btn:hover,.q-btn:active{background:#e8f0fe;border-color:#0f4c81}
+.q-btn .q-icon{font-size:16px;margin-right:6px}
+.results{padding:0 16px}
+.card{background:#fff;border-radius:12px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card-header{padding:10px 14px;font-weight:600;font-size:13px;border-bottom:1px solid #f0f2f5;display:flex;align-items:center;gap:6px}
+.card-body{padding:10px 14px}
+.card-body table{width:100%;font-size:12px}
+.card-body td{padding:4px 0;border-bottom:1px solid #f5f5f5}
+.card-body td:first-child{color:#666;min-width:120px;font-weight:500}
+.card-body .empty{color:#999;font-size:12px;text-align:center;padding:20px 0}
+#map{height:280px;border-radius:12px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.status-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+.status-Completed{background:#d4edda;color:#155724}
+.status-InProgress{background:#fff3cd;color:#856404}
+.status-Pending{background:#f8d7da;color:#721c24}
+.cost{font-weight:600;color:#0f4c81}
+.loading{text-align:center;padding:30px;color:#999;font-size:13px}
+.loading .spinner{display:inline-block;width:20px;height:20px;border:2px solid #e0e4ea;border-top-color:#0f4c81;border-radius:50%;animation:spin .6s linear infinite;margin-bottom:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-card{background:#fff5f5;border:1px solid #fcc;border-radius:12px;padding:16px;text-align:center;color:#c00;font-size:13px;margin-bottom:10px}
+.footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e0e4ea;padding:8px 16px;text-align:center;font-size:10px;color:#999}
+.cost-row{background:#f0f9ff}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏗️ CitiCode · Sarasota County</h1>
+  <p>Stormwater Intelligence · Conversational GIS</p>
+</div>
+
+<div class="search-box">
+  <input id="addressInput" type="text" placeholder="🔍 Enter an address — e.g. 7784 ALISTER MACKENZIE DR" dir="ltr" style="text-align:start">
+</div>
+
+<div class="questions-grid" id="questionsGrid">
+  <div class="q-btn" onclick="askQuestion(1)"><span class="q-icon">🌊</span> What flood zone am I in?</div>
+  <div class="q-btn" onclick="askQuestion(2)"><span class="q-icon">🚜</span> When will the canal near my home be dredged?</div>
+  <div class="q-btn" onclick="askQuestion(3)"><span class="q-icon">💰</span> How much is the County spending per day on maintenance?</div>
+</div>
+
+<div id="resultsArea" class="results">
+  <div id="map"></div>
+  <div id="cards"></div>
+</div>
+
+<div class="footer">CitiCode POC · Powered by Sarasota County ArcGIS Open Data · Live REST API</div>
+
+<script>
+const map = L.map('map', { zoomControl: false }).setView([27.33, -82.48], 11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+let markers = [];
+let currentParcel = null;
+
+function clearMap() {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+}
+
+function addMarker(lat, lng, color, label) {
+  const pin = L.circleMarker([lat, lng], {
+    radius: 7, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: .85
+  }).addTo(map).bindTooltip(label, { direction: 'top', offset: [0, -10] });
+  markers.push(pin);
+  return pin;
+}
+
+function addPolygon(coords, color, label) {
+  if (!coords || coords.length === 0) return;
+  const poly = L.polygon(coords, { color, fillColor: color, fillOpacity: .12, weight: 2 }).addTo(map);
+  if (label) poly.bindTooltip(label);
+  markers.push(poly);
+  return poly;
+}
+
+function fitAll() {
+  if (markers.length > 0) {
+    const group = L.featureGroup(markers);
+    map.fitBounds(group.getBounds().pad(0.1));
+  }
+}
+
+document.getElementById('addressInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch(document.getElementById('addressInput').value);
+});
+
+async function doSearch(address) {
+  if (!address || address.trim().length < 3) return;
+  const area = document.getElementById('cards');
+  area.innerHTML = '<div class="loading"><div class="spinner"></div>Looking up address...</div>';
+  clearMap();
+
+  try {
+    // Step 1: Find parcel by address via ParcelHosted (Tier 1)
+    const parcelUrl = `https://services3.arcgis.com/icrWMv7eBkctFu1f/arcgis/rest/services/ParcelHosted/FeatureServer/0/query`;
+    const resp = await fetch(`${parcelUrl}?where=FULLADDRESS+like+'%25${encodeURIComponent(address.trim())}%25'&outFields=*&returnGeometry=true&f=json&resultRecordCount=5`);
+    const data = await resp.json();
+
+    if (!data.features || data.features.length === 0) {
+      area.innerHTML = '<div class="error-card">❌ No matching address found. Try a street + city (e.g. "SARASOTA CENTER BLVD SARASOTA")</div>';
+      return;
+    }
+
+    currentParcel = data.features[0].attributes;
+    const geom = data.features[0].geometry;
+
+    // Show parcel polygon on map
+    if (geom && geom.rings) {
+      const coords = geom.rings[0].map(c => [c[1], c[0]]);
+      addPolygon(coords, '#0f4c81', '📍 Selected Parcel');
+    }
+
+    // Parcel details card
+    let html = `<div class="card">
+      <div class="card-header">🏠 Parcel · ${currentParcel.FULLADDRESS || address}</div>
+      <div class="card-body">
+        <table>
+          <tr><td>Account</td><td>${currentParcel.ACCOUNT || '-'}</td></tr>
+          <tr><td>Market Value (JUST)</td><td class="cost">$${(currentParcel.JUST || 0).toLocaleString()}</td></tr>
+          <tr><td>Assessed Value</td><td>$${(currentParcel.ASSD || 0).toLocaleString()}</td></tr>
+          <tr><td>Lot Area</td><td>${(currentParcel.GRND_AREA || 0).toLocaleString()} sqft</td></tr>
+          <tr><td>Living Area</td><td>${(currentParcel.LIVING || 0).toLocaleString()} sqft</td></tr>
+          <tr><td>Year Built</td><td>${currentParcel.YRBL || '-'}</td></tr>
+          <tr><td>Zoning</td><td>${currentParcel.ZONING || '-'}</td></tr>
+        </table>
+      </div>
+    </div>`;
+    area.innerHTML = html;
+
+    // Tier 1: Flood zone lookup
+    await loadFloodZone(geom, area);
+    // Tier 2: Nearby maintenance tasks (Cartegraph)
+    await loadTasks(geom, area);
+    // Tier 3: Aggregate cost summary
+    await loadCostSummary(area);
+
+    fitAll();
+  } catch(e) {
+    area.innerHTML = `<div class="error-card">❌ Error: ${e.message}</div>`;
+  }
+}
+
+// ─── Tier 1: Flood Zone ────────────────────────────────────────
+async function loadFloodZone(geom, area) {
+  try {
+    const cx = geom.rings[0][0][0];
+    const cy = geom.rings[0][0][1];
+    const resp = await fetch(
+      `https://ags3.scgov.net/server/rest/services/Hosted/FEMAFloodZone/FeatureServer/0/query?where=1%3D1&geometry=${cx},${cy}&geometryType=esriGeometryPoint&inSR=4326&outFields=FLD_ZONE,FLOOD_ZONE,BF_ELEV,STATIC_BFE,ZONE_SUBTY&returnGeometry=false&f=json&resultRecordCount=1`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    const data = await resp.json();
+    if (data.features && data.features.length > 0) {
+      const fz = data.features[0].attributes;
+      const zone = fz.FLD_ZONE || fz.FLOOD_ZONE || '?';
+      const bfe = fz.BF_ELEV || fz.STATIC_BFE || '-';
+      const sub = fz.ZONE_SUBTY || '';
+
+      const desc = { 'X': 'Zone X = minimal flood risk', 'AE': 'Zone AE = 100-year floodplain', 'A': 'Zone A = 100-year floodplain', 'VE': 'Zone VE = coastal high hazard', 'AH': 'Zone AH = shallow flooding' }[zone] || 'Check FEMA for details';
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="card-header">🌊 FEMA Flood Zone</div>
+        <div class="card-body">
+          <table>
+            <tr><td>Flood Zone</td><td><strong>${zone}</strong>${sub ? ' · ' + sub : ''}</td></tr>
+            <tr><td>Base Flood Elevation</td><td>${bfe} ft</td></tr>
+            <tr><td>Interpretation</td><td style="font-size:11px;color:#555">${desc}</td></tr>
+          </table>
+        </div>`;
+      area.appendChild(card);
+    } else {
+      // Fallback: link to official FEMA app
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="card-header">🌊 FEMA Flood Zone</div>
+        <div class="card-body">
+          <p class="empty">⏳ FEMA server unavailable from this network — 
+          <a href="https://experience.arcgis.com/experience/48741ab2a7b24c0fb5f360d0f40824d5" target="_blank" style="color:#0f4c81;font-weight:500">Open official FEMA map →</a></p>
+        </div>`;
+      area.appendChild(card);
+    }
+  } catch(e) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-header">🌊 FEMA Flood Zone</div>
+      <div class="card-body">
+        <p class="empty">⏳ FEMA server unavailable from this network — 
+        <a href="https://experience.arcgis.com/experience/48741ab2a7b24c0fb5f360d0f40824d5" target="_blank" style="color:#0f4c81;font-weight:500">Open official FEMA map →</a></p>
+      </div>`;
+    area.appendChild(card);
+  }
+}
+
+// ─── Tier 2: Nearby Maintenance Tasks (Cartegraph Work Management) ──
+async function loadTasks(geom, area) {
+  try {
+    const cx = geom.rings[0].reduce((s, p) => s + p[0], 0) / geom.rings[0].length;
+    const cy = geom.rings[0].reduce((s, p) => s + p[1], 0) / geom.rings[0].length;
+
+    const url = `https://services3.arcgis.com/icrWMv7eBkctFu1f/arcgis/rest/services/Cartegraph_Work_Task_Coley_Point_View/FeatureServer/0/query`;
+    const resp = await fetch(`${url}?where=1%3D1&geometry=${cx},${cy}&geometryType=esriGeometryPoint&inSR=4326&distance=500&units=esriSRUnit_Meter&outFields=*&returnGeometry=true&f=json&resultRecordCount=10`);
+    const data = await resp.json();
+
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    if (data.features && data.features.length > 0) {
+      let rows = '';
+      data.features.forEach(f => {
+        const t = f.attributes;
+        const sc = t.Status === 'Completed' ? 'Completed' : t.Status === 'In Progress' ? 'InProgress' : 'Pending';
+        rows += `<tr>
+          <td style="border:none;padding:6px 0">
+            <div style="font-weight:500;font-size:12.5px">${t.Activity || '?'}</div>
+            <div style="font-size:11px;color:#666">${t.Street || t.LocationDescription || ''}${t.City ? ' · ' + t.City : ''}</div>
+            <div style="font-size:11px;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="status-badge status-${sc}">${t.Status || '?'}</span>
+              ${t.TotalCost ? `<span class="cost">$${t.TotalCost.toFixed(2)}</span>` : ''}
+              <span style="color:#999;font-size:10px">🆔 ${t.AssetID || 'N/A'} · WO: ${t.WorkOrder || '-'}</span>
+            </div>
+          </td>
+        </tr>`;
+        if (t.Latitude && t.Longitude) {
+          const color = t.Status === 'Completed' ? '#28a745' : t.Status === 'In Progress' ? '#ffc107' : '#dc3545';
+          addMarker(t.Latitude, t.Longitude, color, `${t.Activity} · $${t.TotalCost?.toFixed(2) || '0'}`);
+        }
+      });
+      card.innerHTML = `<div class="card-header">🚜 Nearby Maintenance Tasks (${data.features.length})</div>
+        <div class="card-body"><table>${rows}</table></div>
+        <div style="padding:0 14px 8px;font-size:10px;color:#999;display:flex;gap:12px">
+          <span>● <span style="color:#28a745">Completed</span></span>
+          <span>● <span style="color:#ffc107">In Progress</span></span>
+          <span>● <span style="color:#dc3545">Pending</span></span>
+        </div>`;
+    } else {
+      card.innerHTML = `<div class="card-header">🚜 Nearby Maintenance Tasks</div>
+        <div class="card-body"><p class="empty">No tasks found within 500m of this parcel in the selected view</p></div>`;
+    }
+    area.appendChild(card);
+  } catch(e) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-header">🚜 Nearby Maintenance Tasks</div>
+      <div class="card-body"><p class="empty">Error loading tasks: ${e.message}</p></div>`;
+    area.appendChild(card);
+  }
+}
+
+// ─── Tier 3: Aggregate Cost Summary ───────────────────────────────
+async function loadCostSummary(area) {
+  try {
+    const url = `https://services3.arcgis.com/icrWMv7eBkctFu1f/arcgis/rest/services/Cartegraph_Work_Task_Coley_Point_View/FeatureServer/0/query`;
+    const thirtyDaysAgo = Math.floor((Date.now() - 30*24*60*60*1000));
+
+    // Try last 30 days first
+    const resp = await fetch(`${url}?where=ActualStartDate+>=+${thirtyDaysAgo}&outStatistics=[{"statisticType":"sum","onStatisticField":"TotalCost","outStatisticFieldName":"TotalSum"},{"statisticType":"count","onStatisticField":"TASKID","outStatisticFieldName":"TaskCount"},{"statisticType":"sum","onStatisticField":"LaborCost","outStatisticFieldName":"LaborSum"},{"statisticType":"sum","onStatisticField":"MaterialCost","outStatisticFieldName":"MaterialSum"},{"statisticType":"sum","onStatisticField":"EquipmentCost","outStatisticFieldName":"EquipmentSum"}]&f=json`);
+    const data = await resp.json();
+
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    if (data.features && data.features.length > 0) {
+      const s = data.features[0].attributes;
+      const total = s.TotalSum || 0;
+      const count = s.TaskCount || 0;
+      const daily = total / 30;
+      card.innerHTML = `<div class="card-header">💰 Maintenance Cost · Last 30 Days</div>
+        <div class="card-body">
+          <table>
+            <tr class="cost-row"><td>💰 Total Cost</td><td class="cost">$${total.toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+            <tr class="cost-row"><td>📊 Daily Average</td><td class="cost">$${daily.toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+            <tr><td>🔧 Labor</td><td>$${(s.LaborSum || 0).toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+            <tr><td>🧱 Material</td><td>$${(s.MaterialSum || 0).toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+            <tr><td>🚜 Equipment</td><td>$${(s.EquipmentSum || 0).toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+            <tr><td>📋 Task Count</td><td>${count.toLocaleString()}</td></tr>
+          </table>
+        </div>`;
+    } else {
+      // Fallback: all-time totals
+      const resp2 = await fetch(`${url}?where=1%3D1&outStatistics=[{"statisticType":"sum","onStatisticField":"TotalCost","outStatisticFieldName":"TotalSum"},{"statisticType":"count","onStatisticField":"TASKID","outStatisticFieldName":"TaskCount"}]&f=json`);
+      const data2 = await resp2.json();
+      if (data2.features && data2.features.length > 0) {
+        const s = data2.features[0].attributes;
+        card.innerHTML = `<div class="card-header">💰 Maintenance Cost · All Time (Selected View)</div>
+          <div class="card-body">
+            <table>
+              <tr class="cost-row"><td>💰 Total Cost</td><td class="cost">$${(s.TotalSum || 0).toLocaleString(undefined, {maximumFractionDigits:0})}</td></tr>
+              <tr><td>📋 Total Tasks</td><td>${(s.TaskCount || 0).toLocaleString()}</td></tr>
+            </table>
+          </div>`;
+      } else {
+        card.innerHTML = `<div class="card-header">💰 Maintenance Cost</div>
+          <div class="card-body"><p class="empty">No cost data available</p></div>`;
+      }
+    }
+    area.appendChild(card);
+  } catch(e) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-header">💰 Maintenance Cost</div>
+      <div class="card-body"><p class="empty">Error: ${e.message}</p></div>`;
+    area.appendChild(card);
+  }
+}
+
+function askQuestion(n) {
+  const addr = document.getElementById('addressInput').value.trim();
+  if (!addr) {
+    document.getElementById('addressInput').focus();
+    document.getElementById('addressInput').placeholder = '⚠️ Enter an address first...';
+    return;
+  }
+  const q = [
+    '🌊 What flood zone am I in?',
+    '🚜 When will the canal near my home be dredged?',
+    '💰 How much is the County spending per day on maintenance?'
+  ][n-1];
+  const area = document.getElementById('cards');
+  area.innerHTML = `<div class="loading"><div class="spinner"></div>${q}<br><span style="font-size:11px">Querying live ArcGIS REST APIs...</span></div>`;
+  clearMap();
+  doSearch(addr);
+}
+
+// Load demo on page load
+window.addEventListener('load', () => {
+  document.getElementById('addressInput').value = 'SARASOTA CENTER BLVD SARASOTA';
+  doSearch('SARASOTA CENTER BLVD SARASOTA');
+});
+</script>
+</body>
+</html>

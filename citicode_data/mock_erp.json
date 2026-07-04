@@ -1,0 +1,110 @@
+{
+  "_meta": {
+    "source": "Mock ERP — Sarasota County Stormwater Division",
+    "fiscal_year": "FY2025-2026",
+    "generated": "2026-06-30",
+    "currency": "USD",
+    "note": "Simulated data for CitiCode demo. Structure mirrors SAP/Tyler Munis export format."
+  },
+
+  "budget_summary": {
+    "department": "Stormwater Management",
+    "dept_code": "SW-4410",
+    "total_budget_fy": 18400000,
+    "spent_ytd": 11230000,
+    "encumbered": 2150000,
+    "available": 5020000,
+    "pct_spent": 61.0,
+    "last_updated": "2026-06-28"
+  },
+
+  "monthly_spending": [
+    { "month": "2025-07", "label": "Jul 25", "total": 1240000, "labor": 620000, "materials": 310000, "equipment": 215000, "contracts": 95000 },
+    { "month": "2025-08", "label": "Aug 25", "total": 980000,  "labor": 490000, "materials": 240000, "equipment": 180000, "contracts": 70000 },
+    { "month": "2025-09", "label": "Sep 25", "total": 1520000, "labor": 760000, "materials": 380000, "equipment": 290000, "contracts": 90000 },
+    { "month": "2025-10", "label": "Oct 25", "total": 860000,  "labor": 430000, "materials": 215000, "equipment": 155000, "contracts": 60000 },
+    { "month": "2025-11", "label": "Nov 25", "total": 730000,  "labor": 365000, "materials": 183000, "equipment": 132000, "contracts": 50000 },
+    { "month": "2025-12", "label": "Dec 25", "total": 920000,  "labor": 460000, "materials": 230000, "equipment": 175000, "contracts": 55000 },
+    { "month": "2026-01", "label": "Jan 26", "total": 1050000, "labor": 525000, "materials": 263000, "equipment": 197000, "contracts": 65000 },
+    { "month": "2026-02", "label": "Feb 26", "total": 890000,  "labor": 445000, "materials": 223000, "equipment": 162000, "contracts": 60000 },
+    { "month": "2026-03", "label": "Mar 26", "total": 1180000, "labor": 590000, "materials": 295000, "equipment": 225000, "contracts": 70000 },
+    { "month": "2026-04", "label": "Apr 26", "total": 970000,  "labor": 485000, "materials": 243000, "equipment": 182000, "contracts": 60000 },
+    { "month": "2026-05", "label": "May 26", "total": 1040000, "labor": 520000, "materials": 260000, "equipment": 195000, "contracts": 65000 },
+    { "month": "2026-06", "label": "Jun 26", "total": 850000,  "labor": 425000, "materials": 213000, "equipment": 157000, "contracts": 55000 }
+  ],
+
+  "programs": [
+    {
+      "id": "SW-DRAIN",
+      "name": "Drainage Infrastructure Maintenance",
+      "budget": 6200000,
+      "spent_ytd": 3900000,
+      "pct": 62.9,
+      "activities": ["Pipe Cleaning", "Inlet Repair", "Outfall Inspection", "Culvert Replacement"]
+    },
+    {
+      "id": "SW-CANAL",
+      "name": "Canal & Waterway Management",
+      "budget": 4800000,
+      "spent_ytd": 2850000,
+      "pct": 59.4,
+      "activities": ["Dredging", "Bank Stabilization", "Aquatic Vegetation Control", "Water Quality Monitoring"]
+    },
+    {
+      "id": "SW-SWALE",
+      "name": "Roadside Swale Maintenance",
+      "budget": 3100000,
+      "spent_ytd": 1920000,
+      "pct": 61.9,
+      "activities": ["Swale Grading", "Sod Replacement", "Erosion Repair", "Mowing"]
+    },
+    {
+      "id": "SW-FLOOD",
+      "name": "Flood Control Operations",
+      "budget": 2700000,
+      "spent_ytd": 1640000,
+      "pct": 60.7,
+      "activities": ["Pump Station Operation", "Emergency Response", "Flood Gate Maintenance"]
+    },
+    {
+      "id": "SW-WQ",
+      "name": "Water Quality & Compliance",
+      "budget": 1600000,
+      "spent_ytd": 920000,
+      "pct": 57.5,
+      "activities": ["Water Sampling", "Pollution Mitigation", "NPDES Reporting", "Illicit Discharge Detection"]
+    }
+  ],
+
+  "top_vendors": [
+    { "id": "V-0041", "name": "Gulf Coast Excavating LLC",        "ytd_paid": 1840000, "category": "Dredging & Excavation" },
+    { "id": "V-0087", "name": "Suncoast Pipe & Civil Inc",        "ytd_paid": 1220000, "category": "Pipe & Infrastructure" },
+    { "id": "V-0112", "name": "Florida Aquatic Vegetation Ctrl",  "ytd_paid": 640000,  "category": "Vegetation Management" },
+    { "id": "V-0055", "name": "Sarasota Concrete & Masonry",      "ytd_paid": 520000,  "category": "Concrete & Masonry" },
+    { "id": "V-0203", "name": "Ringling Environmental Services",  "ytd_paid": 410000,  "category": "Environmental" },
+    { "id": "V-0078", "name": "Osprey Equipment Rentals",         "ytd_paid": 380000,  "category": "Equipment" }
+  ],
+
+  "work_orders_recent": [
+    { "wo": "SW-2026-4412", "program": "SW-CANAL", "description": "Coley Creek dredging Phase 2",          "status": "In Progress",  "start": "2026-06-01", "end_est": "2026-07-15", "budget": 285000, "spent": 142000, "vendor": "V-0041" },
+    { "wo": "SW-2026-4398", "program": "SW-DRAIN", "description": "Pipe lining – Beneva Rd corridor",      "status": "In Progress",  "start": "2026-05-20", "end_est": "2026-07-01", "budget": 94000,  "spent": 67000,  "vendor": "V-0087" },
+    { "wo": "SW-2026-4351", "program": "SW-SWALE", "description": "Swale restoration – Siesta Key",        "status": "Completed",    "start": "2026-04-10", "end_est": "2026-05-30", "budget": 52000,  "spent": 49800,  "vendor": "V-0055" },
+    { "wo": "SW-2026-4290", "program": "SW-WQ",    "description": "NPDES stormwater sampling Q2",          "status": "Completed",    "start": "2026-04-01", "end_est": "2026-04-30", "budget": 18000,  "spent": 17200,  "vendor": "V-0203" },
+    { "wo": "SW-2026-4445", "program": "SW-FLOOD", "description": "Pump station #7 rehab – N. Trail",      "status": "Pending",      "start": "2026-07-08", "end_est": "2026-08-20", "budget": 175000, "spent": 0,      "vendor": "V-0087" },
+    { "wo": "SW-2026-4460", "program": "SW-CANAL", "description": "Phillippi Creek vegetation removal",    "status": "Pending",      "start": "2026-07-15", "end_est": "2026-08-05", "budget": 38000,  "spent": 0,      "vendor": "V-0112" },
+    { "wo": "SW-2026-4322", "program": "SW-DRAIN", "description": "Emergency inlet repair – Fruitville Rd","status": "Completed",   "start": "2026-05-02", "end_est": "2026-05-03", "budget": 8500,   "spent": 8200,   "vendor": "V-0055" },
+    { "wo": "SW-2026-4480", "program": "SW-DRAIN", "description": "Culvert replacement – Clark Rd",        "status": "In Progress",  "start": "2026-06-15", "end_est": "2026-07-30", "budget": 122000, "spent": 44000,  "vendor": "V-0087" }
+  ],
+
+  "kpis_ytd": {
+    "avg_daily_spend":      40906,
+    "work_orders_completed": 847,
+    "work_orders_active":    63,
+    "work_orders_pending":   28,
+    "miles_of_swale_maintained": 142,
+    "linear_ft_pipe_cleaned": 48600,
+    "tons_debris_removed":   1840,
+    "water_samples_taken":   312,
+    "emergency_responses":   14
+  }
+}

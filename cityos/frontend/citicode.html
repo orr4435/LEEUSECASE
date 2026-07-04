@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CitiCode · Sarasota</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#4285f4;--purple:#9c5df6;--gb:#1a73e8;
+  --green:#1e8e3e;--amber:#b06000;--red:#c5221f;
+  --bg:#fff;--sf:#f8f9fa;--text:#202124;
+  --t2:#5f6368;--t3:#9aa0a6;--bdr:#e3e6ea;--ibl:#f0f4f9;--bl:#e8f0fe;
+}
+html,body{height:100%;font-family:'Google Sans','Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+.shell{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+/* ── Header ── */
+.hdr{height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--bdr);background:var(--bg);z-index:50}
+.hdr-left{display:flex;align-items:center;gap:9px}
+.gem-lbl{font-size:21px;background:linear-gradient(135deg,#4285f4,#9c5df6,#ea4335);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:hue 5s ease-in-out infinite;font-weight:700}
+@keyframes hue{0%,100%{filter:hue-rotate(0deg)}50%{filter:hue-rotate(30deg)}}
+.hdr-title{font-size:16px;font-weight:600;background:linear-gradient(135deg,#1a73e8,#9c5df6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-sub{font-size:11px;color:var(--t3)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.status-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;background:var(--sf);border:1px solid var(--bdr)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#34a853;flex-shrink:0}
+.status-dot.loading{background:var(--blue);animation:pulse 1s infinite}
+.status-dot.error{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.status-lbl{font-size:11px;color:var(--t2)}
+.new-btn{display:flex;align-items:center;gap:5px;padding:6px 13px;border:1px solid var(--bdr);border-radius:20px;background:transparent;font-size:12.5px;color:var(--t2);cursor:pointer;font-family:inherit;transition:all .15s}
+.new-btn:hover{background:var(--bl);border-color:#a8c7fa;color:var(--gb)}
+
+/* ── Minimap ── */
+.minimap{position:fixed;top:70px;right:16px;width:220px;height:220px;border-radius:18px;overflow:hidden;border:2.5px solid rgba(255,255,255,.95);box-shadow:0 8px 28px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);z-index:200;background:#dce8f7;transition:box-shadow .2s}
+.minimap:hover{box-shadow:0 12px 40px rgba(0,0,0,.2)}
+#map{width:100%;height:100%}
+.map-lbl{position:absolute;bottom:0;left:0;right:0;z-index:201;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);padding:5px 10px;font-size:11px;color:var(--t2);display:flex;align-items:center;gap:5px;pointer-events:none}
+.map-lbl-dot{width:6px;height:6px;border-radius:50%;background:#34a853}
+
+/* ── Messages ── */
+.msgs{flex:1;overflow-y:auto;padding:0 16px;padding-right:256px}
+.msgs::-webkit-scrollbar{width:5px}
+.msgs::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:10px}
+.msgs::-webkit-scrollbar-track{background:transparent}
+.inner{max-width:640px;margin:0 auto;padding:10px 0 24px}
+
+/* ── Welcome ── */
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 200px);text-align:center;padding:32px 16px}
+.welcome-gem{font-size:56px;line-height:1;margin-bottom:20px;background:linear-gradient(135deg,#4285f4,#9c5df6,#ea4335);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:hue 5s ease-in-out infinite;filter:drop-shadow(0 4px 20px rgba(66,133,244,.15))}
+.welcome h1{font-size:26px;font-weight:600;color:var(--text);margin-bottom:6px}
+.welcome h1 span{background:linear-gradient(135deg,#1a73e8,#9c5df6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.welcome p{font-size:14.5px;color:var(--t2);margin-bottom:28px;max-width:400px;line-height:1.6}
+.sug-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:480px}
+.sug{background:var(--sf);border:1px solid var(--bdr);border-radius:16px;padding:15px;cursor:pointer;text-align:left;transition:all .18s}
+.sug:hover{background:var(--bl);border-color:#a8c7fa;transform:translateY(-1px);box-shadow:0 4px 14px rgba(66,133,244,.1)}
+.sug.erp-sug:hover{background:#f0fdf4;border-color:#86efac;transform:translateY(-1px);box-shadow:0 4px 14px rgba(30,142,62,.1)}
+.sug-i{font-size:20px;margin-bottom:7px;display:block}
+.sug-t{font-size:13px;font-weight:600;color:var(--text)}
+.sug-d{font-size:11.5px;color:var(--t3);margin-top:2px;line-height:1.4}
+.sug-tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;margin-bottom:5px;text-transform:uppercase;letter-spacing:.3px}
+.tag-addr{background:var(--bl);color:var(--gb)}
+.tag-erp{background:#dcfce7;color:var(--green)}
+
+/* ── Chat messages ── */
+.msg{margin-bottom:18px;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg-user{display:flex;justify-content:flex-end}
+.msg-user-bbl{background:var(--bl);color:#1a3c6e;border:1px solid #c5d9f5;border-radius:22px 22px 6px 22px;padding:10px 17px;font-size:14.5px;max-width:75%;line-height:1.5}
+.msg-bot{display:flex;gap:11px;align-items:flex-start}
+.bot-gem{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;font-weight:700;flex-shrink:0;margin-top:2px;box-shadow:0 2px 8px rgba(66,133,244,.3)}
+.bot-body{flex:1;min-width:0}
+.bot-name{font-size:11.5px;font-weight:600;color:var(--t3);margin-bottom:7px}
+.bot-text{font-size:14.5px;color:var(--text);line-height:1.65;margin-bottom:8px}
+.bot-text strong{font-weight:600}
+.bot-text em{color:var(--gb);font-style:normal;font-weight:500}
+
+/* ── Agent steps ── */
+.steps{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.step{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;font-size:12.5px;background:var(--sf);border:1px solid var(--bdr);transition:all .2s}
+.step.loading{border-color:#a8c7fa;background:var(--bl)}
+.step.done{border-color:#ceead6;background:#e6f4ea}
+.step.error{border-color:#f4c2be;background:#fce8e6}
+.step-ico{font-size:14px;flex-shrink:0}
+.step-txt{flex:1;color:var(--t2)}
+.step.done .step-txt{color:var(--green)}
+.step.error .step-txt{color:var(--red)}
+.spin{width:14px;height:14px;border:2px solid var(--bdr);border-top-color:var(--blue);border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Narrative / info cards ── */
+.narrative{background:var(--sf);border:1px solid var(--bdr);border-radius:14px;padding:14px 16px;margin-bottom:8px;font-size:13.5px;line-height:1.65;color:var(--text)}
+.narrative strong{font-weight:600}
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:500;margin:0 2px}
+.p-green{background:#e6f4ea;color:var(--green)}
+.p-yellow{background:#fef7e0;color:var(--amber)}
+.p-red{background:#fce8e6;color:var(--red)}
+.p-blue{background:var(--bl);color:var(--gb)}
+.dt{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+.dt td{padding:4px 0;border-bottom:1px solid #f1f3f4;color:var(--t2)}
+.dt td:last-child{text-align:right;color:var(--text);font-weight:500}
+.dt tr:last-child td{border:none}
+.cv{color:var(--gb);font-weight:600}
+.tl .ti{padding:7px 0;border-bottom:1px solid #f1f3f4}
+.tl .ti:last-child{border:none}
+.ti-name{font-size:13px;font-weight:500}
+.ti-meta{font-size:11.5px;color:var(--t3);margin-top:1px}
+.ti-row{display:flex;align-items:center;gap:7px;margin-top:3px;flex-wrap:wrap}
+
+/* ── ERP-specific styles ── */
+.erp-card{background:var(--sf);border:1px solid var(--bdr);border-radius:14px;padding:14px 16px;margin-bottom:8px}
+.erp-card-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.erp-card-head h3{font-size:13.5px;font-weight:600;flex:1}
+.erp-card-head .fy{font-size:11px;color:var(--t3);background:var(--sf);border:1px solid var(--bdr);border-radius:10px;padding:2px 8px}
+.budget-bar-wrap{margin-bottom:10px}
+.budget-bar-label{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;color:var(--text)}
+.budget-bar-label span:last-child{color:var(--t2)}
+.budget-bar{height:8px;background:#e8eaed;border-radius:6px;overflow:hidden}
+.budget-bar-fill{height:100%;border-radius:6px;transition:width .6s ease;background:linear-gradient(90deg,var(--gb),var(--purple))}
+.budget-bar-fill.warn{background:linear-gradient(90deg,#f9ab00,#e67c00)}
+.budget-bar-fill.over{background:linear-gradient(90deg,var(--red),#a50000)}
+.prog-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f1f3f4;font-size:12.5px}
+.prog-row:last-child{border:none}
+.prog-name{flex:1;font-weight:500}
+.prog-bar-wrap{width:120px;flex-shrink:0}
+.prog-bar{height:6px;background:#e8eaed;border-radius:4px;overflow:hidden}
+.prog-bar-fill{height:100%;border-radius:4px}
+.prog-pct{width:34px;text-align:right;color:var(--t2);font-size:11.5px;flex-shrink:0}
+.prog-amt{width:60px;text-align:right;color:var(--gb);font-weight:600;flex-shrink:0}
+.vendor-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f3f4;font-size:12.5px}
+.vendor-row:last-child{border:none}
+.vendor-rank{width:20px;color:var(--t3);font-size:11px;flex-shrink:0}
+.vendor-name{flex:1;font-weight:500}
+.vendor-cat{font-size:11px;color:var(--t3)}
+.vendor-amt{color:var(--gb);font-weight:600;white-space:nowrap}
+.wo-row{padding:8px 0;border-bottom:1px solid #f1f3f4}
+.wo-row:last-child{border:none}
+.wo-title{font-size:13px;font-weight:500}
+.wo-meta{font-size:11.5px;color:var(--t3);margin-top:2px}
+.wo-row2{display:flex;align-items:center;gap:7px;margin-top:4px;flex-wrap:wrap}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.kpi-box{background:var(--bg);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px}
+.kpi-val{font-size:20px;font-weight:700;color:var(--gb)}
+.kpi-lbl{font-size:11px;color:var(--t3);margin-top:2px}
+
+/* ── Misc ── */
+.err{background:#fce8e6;color:var(--red);border-radius:12px;padding:10px 14px;font-size:13.5px}
+.empty{color:var(--t3);font-size:13px;text-align:center;padding:8px 0}
+a{color:var(--gb)}
+.thinking{display:flex;gap:5px;padding:8px 0}
+.dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));animation:b 1.2s infinite}
+.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
+@keyframes b{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-8px)}}
+
+/* ── Input ── */
+.inp-section{flex-shrink:0;padding:10px 16px 16px;background:var(--bg);border-top:1px solid var(--bdr)}
+.inp-inner{max-width:640px;margin:0 auto;padding-right:240px}
+.chips{display:flex;gap:7px;margin-bottom:9px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:5px;padding:5px 12px;border:1px solid var(--bdr);border-radius:20px;background:transparent;font-size:12px;color:var(--t2);cursor:pointer;font-family:inherit;transition:all .14s;white-space:nowrap}
+.chip:hover{background:var(--bl);border-color:#a8c7fa;color:var(--gb)}
+.chip.erp-chip:hover{background:#f0fdf4;border-color:#86efac;color:var(--green)}
+.ibar{display:flex;align-items:center;gap:9px;background:var(--ibl);border:1.5px solid var(--bdr);border-radius:28px;padding:9px 9px 9px 20px;transition:all .2s}
+.ibar:focus-within{background:var(--bg);border-color:var(--gb);box-shadow:0 0 0 3px rgba(26,115,232,.1)}
+.ibar input{flex:1;border:none;background:transparent;outline:none;font-size:14.5px;color:var(--text);font-family:inherit}
+.ibar input::placeholder{color:var(--t3)}
+.send{width:38px;height:38px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gb),var(--purple));color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;box-shadow:0 2px 8px rgba(26,115,232,.3)}
+.send:hover{transform:scale(1.07)}
+.send:active{transform:scale(.93)}
+.send:disabled{background:var(--bdr);box-shadow:none;cursor:not-allowed}
+.send svg{width:17px;height:17px}
+.inp-hint{text-align:center;font-size:10.5px;color:var(--t3);margin-top:6px}
+
+/* ── Mobile ── */
+@media(max-width:700px){
+  .minimap{width:120px;height:120px;top:62px;right:8px;border-radius:12px}
+  .msgs{padding-right:140px}
+  .inp-inner{padding-right:0}
+  .hdr-sub,.status-pill{display:none}
+  .sug-d{display:none}
+  .sug{padding:11px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="hdr">
+    <div class="hdr-left">
+      <span class="gem-lbl">✦</span>
+      <div>
+        <div class="hdr-title">CitiCode</div>
+        <div class="hdr-sub">Sarasota Stormwater Intelligence</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="status-pill">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-lbl" id="statusLbl">Starting…</span>
+      </div>
+      <button class="new-btn" onclick="resetChat()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New
+      </button>
+    </div>
+  </header>
+
+  <div class="minimap">
+    <div id="map"></div>
+    <div class="map-lbl"><span class="map-lbl-dot"></span>Sarasota County · Live GIS</div>
+  </div>
+
+  <main class="msgs" id="msgs">
+    <div class="inner" id="inner">
+      <div class="welcome" id="welcome">
+        <div class="welcome-gem">✦</div>
+        <h1>Hello! I'm <span>CitiCode</span>.</h1>
+        <p>Ask about your Sarasota property, nearby maintenance work, or county spending — no technical knowledge needed.</p>
+        <div class="sug-grid">
+          <div class="sug" onclick="q('What flood zone is my property in?')">
+            <span class="sug-tag tag-addr">📍 needs address</span>
+            <span class="sug-i">🌊</span><div class="sug-t">My flood zone</div><div class="sug-d">FEMA risk level for your address</div>
+          </div>
+          <div class="sug" onclick="q('Is there maintenance work near me?')">
+            <span class="sug-tag tag-addr">📍 needs address</span>
+            <span class="sug-i">🚜</span><div class="sug-t">Work near my home</div><div class="sug-d">Active tasks within 500m</div>
+          </div>
+          <div class="sug erp-sug" onclick="q('What is the stormwater budget?')">
+            <span class="sug-tag tag-erp">💬 just ask</span>
+            <span class="sug-i">💰</span><div class="sug-t">County budget</div><div class="sug-d">How much Sarasota spends on stormwater</div>
+          </div>
+          <div class="sug erp-sug" onclick="q('What maintenance programs are active?')">
+            <span class="sug-tag tag-erp">💬 just ask</span>
+            <span class="sug-i">📊</span><div class="sug-t">Active programs</div><div class="sug-d">Canal, drainage, swale & more</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <section class="inp-section">
+    <div class="inp-inner">
+      <div class="chips">
+        <button class="chip" onclick="q('Flood zone?')">🌊 Flood zone</button>
+        <button class="chip" onclick="q('Work near me?')">🚜 Near me</button>
+        <button class="chip erp-chip" onclick="q('What is the stormwater budget?')">💰 Budget</button>
+        <button class="chip erp-chip" onclick="q('Top contractors?')">🏗️ Contractors</button>
+        <button class="chip erp-chip" onclick="q('Active work orders?')">📋 Work orders</button>
+      </div>
+      <div class="ibar">
+        <input id="addr" type="text" placeholder="Enter address or ask a question…" autocomplete="off" dir="ltr">
+        <button class="send" id="sendBtn" onclick="handleInput()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+      <div class="inp-hint">Address-based: flood zone & nearby work · General: budget, programs, contractors</div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  MAP
+// ══════════════════════════════════════════════════════
+const SARASOTA = [27.336, -82.531];
+const map = L.map('map', { zoomControl: false, attributionControl: false }).setView(SARASOTA, 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+let mapLayers = [];
+function clearMapLayers() { mapLayers.forEach(l => { try{map.removeLayer(l)}catch{} }); mapLayers = []; }
+function addPoly(coords, color, tip) {
+  const p = L.polygon(coords,{color,fillColor:color,fillOpacity:.14,weight:2.5}).addTo(map);
+  if(tip) p.bindTooltip(tip,{sticky:true}); mapLayers.push(p);
+}
+function addPin(lat,lng,color,tip) {
+  const m = L.circleMarker([lat,lng],{radius:7,fillColor:color,color:'#fff',weight:2,fillOpacity:.9})
+    .addTo(map).bindTooltip(tip,{direction:'top',offset:[0,-8]}); mapLayers.push(m);
+}
+function fitMap() {
+  if(!mapLayers.length) return;
+  try{map.fitBounds(L.featureGroup(mapLayers).getBounds().pad(0.18),{maxZoom:15})}catch{}
+}
+
+// ══════════════════════════════════════════════════════
+//  DATA CACHE
+// ══════════════════════════════════════════════════════
+const CART_URL = 'https://services3.arcgis.com/icrWMv7eBkctFu1f/arcgis/rest/services/Cartegraph_Work_Task_Coley_Point_View/FeatureServer/0/query';
+let cache = { tasks: null, costs: null, erp: null, loading: true };
+
+async function preload() {
+  setStatus('loading','Loading GIS data…');
+  try {
+    // 1. Cartegraph tasks (paginated)
+    let tasks = [], offset = 0, more = true;
+    while (more) {
+      const r = await fetch(`${CART_URL}?where=1%3D1&outFields=TASKID,Activity,Status,TotalCost,LaborCost,MaterialCost,EquipmentCost,ActualStartDate,Street,City,LocationDescription,Latitude,Longitude,AssetID,WorkOrder&returnGeometry=false&f=json&resultRecordCount=1000&resultOffset=${offset}`);
+      const d = await r.json();
+      if (d.features?.length) {
+        tasks = tasks.concat(d.features.map(f => f.attributes));
+        more = d.exceededTransferLimit === true;
+        offset += 1000;
+      } else { more = false; }
+    }
+    cache.tasks = tasks;
+
+    // 2. Cost summary (live 30-day aggregate)
+    const cr = await fetch(`${CART_URL}?where=ActualStartDate+>=+${Date.now()-30*864e5}&outStatistics=[{"statisticType":"sum","onStatisticField":"TotalCost","outStatisticFieldName":"Total"},{"statisticType":"count","onStatisticField":"TASKID","outStatisticFieldName":"Count"},{"statisticType":"sum","onStatisticField":"LaborCost","outStatisticFieldName":"Labor"},{"statisticType":"sum","onStatisticField":"MaterialCost","outStatisticFieldName":"Material"},{"statisticType":"sum","onStatisticField":"EquipmentCost","outStatisticFieldName":"Equipment"}]&f=json`);
+    const cd = await cr.json();
+    cache.costs = cd.features?.[0]?.attributes || null;
+
+    // 3. Mock ERP data
+    try {
+      const er = await fetch('citicode_data/mock_erp.json');
+      cache.erp = await er.json();
+    } catch {
+      // ERP file not found — build minimal mock inline
+      cache.erp = INLINE_ERP;
+    }
+
+    cache.loading = false;
+    setStatus('ready', `Ready · ${cache.tasks?.length||0} tasks cached`);
+  } catch(e) {
+    cache.loading = false; cache.tasks = [];
+    // Still load ERP
+    cache.erp = INLINE_ERP;
+    setStatus('error','GIS unavailable — ERP data ready');
+  }
+}
+
+// Inline ERP fallback (mirrors citicode_data/mock_erp.json)
+const INLINE_ERP = {
+  budget_summary:{department:'Stormwater Management',dept_code:'SW-4410',total_budget_fy:18400000,spent_ytd:11230000,encumbered:2150000,available:5020000,pct_spent:61.0,last_updated:'2026-06-28'},
+  monthly_spending:[
+    {month:'2025-07',label:'Jul 25',total:1240000},{month:'2025-08',label:'Aug 25',total:980000},{month:'2025-09',label:'Sep 25',total:1520000},
+    {month:'2025-10',label:'Oct 25',total:860000},{month:'2025-11',label:'Nov 25',total:730000},{month:'2025-12',label:'Dec 25',total:920000},
+    {month:'2026-01',label:'Jan 26',total:1050000},{month:'2026-02',label:'Feb 26',total:890000},{month:'2026-03',label:'Mar 26',total:1180000},
+    {month:'2026-04',label:'Apr 26',total:970000},{month:'2026-05',label:'May 26',total:1040000},{month:'2026-06',label:'Jun 26',total:850000}
+  ],
+  programs:[
+    {id:'SW-DRAIN',name:'Drainage Infrastructure',budget:6200000,spent_ytd:3900000,pct:62.9,activities:['Pipe Cleaning','Inlet Repair','Culvert Replacement']},
+    {id:'SW-CANAL',name:'Canal & Waterway Management',budget:4800000,spent_ytd:2850000,pct:59.4,activities:['Dredging','Bank Stabilization','Aquatic Vegetation Control']},
+    {id:'SW-SWALE',name:'Roadside Swale Maintenance',budget:3100000,spent_ytd:1920000,pct:61.9,activities:['Swale Grading','Sod Replacement','Erosion Repair']},
+    {id:'SW-FLOOD',name:'Flood Control Operations',budget:2700000,spent_ytd:1640000,pct:60.7,activities:['Pump Station Operation','Emergency Response']},
+    {id:'SW-WQ',name:'Water Quality & Compliance',budget:1600000,spent_ytd:920000,pct:57.5,activities:['Water Sampling','NPDES Reporting','Pollution Mitigation']},
+  ],
+  top_vendors:[
+    {id:'V-0041',name:'Gulf Coast Excavating LLC',ytd_paid:1840000,category:'Dredging & Excavation'},
+    {id:'V-0087',name:'Suncoast Pipe & Civil Inc',ytd_paid:1220000,category:'Pipe & Infrastructure'},
+    {id:'V-0112',name:'Florida Aquatic Vegetation Ctrl',ytd_paid:640000,category:'Vegetation Management'},
+    {id:'V-0055',name:'Sarasota Concrete & Masonry',ytd_paid:520000,category:'Concrete & Masonry'},
+    {id:'V-0203',name:'Ringling Environmental Services',ytd_paid:410000,category:'Environmental'},
+    {id:'V-0078',name:'Osprey Equipment Rentals',ytd_paid:380000,category:'Equipment'},
+  ],
+  work_orders_recent:[
+    {wo:'SW-2026-4412',program:'SW-CANAL',description:'Coley Creek dredging Phase 2',status:'In Progress',start:'2026-06-01',end_est:'2026-07-15',budget:285000,spent:142000,vendor:'Gulf Coast Excavating'},
+    {wo:'SW-2026-4398',program:'SW-DRAIN',description:'Pipe lining – Beneva Rd corridor',status:'In Progress',start:'2026-05-20',end_est:'2026-07-01',budget:94000,spent:67000,vendor:'Suncoast Pipe & Civil'},
+    {wo:'SW-2026-4351',program:'SW-SWALE',description:'Swale restoration – Siesta Key',status:'Completed',start:'2026-04-10',end_est:'2026-05-30',budget:52000,spent:49800,vendor:'Sarasota Concrete'},
+    {wo:'SW-2026-4290',program:'SW-WQ',description:'NPDES stormwater sampling Q2',status:'Completed',start:'2026-04-01',end_est:'2026-04-30',budget:18000,spent:17200,vendor:'Ringling Environmental'},
+    {wo:'SW-2026-4445',program:'SW-FLOOD',description:'Pump station #7 rehab – N. Trail',status:'Pending',start:'2026-07-08',end_est:'2026-08-20',budget:175000,spent:0,vendor:'Suncoast Pipe & Civil'},
+    {wo:'SW-2026-4460',program:'SW-CANAL',description:'Phillippi Creek vegetation removal',status:'Pending',start:'2026-07-15',end_est:'2026-08-05',budget:38000,spent:0,vendor:'FL Aquatic Vegetation'},
+    {wo:'SW-2026-4480',program:'SW-DRAIN',description:'Culvert replacement – Clark Rd',status:'In Progress',start:'2026-06-15',end_est:'2026-07-30',budget:122000,spent:44000,vendor:'Suncoast Pipe & Civil'},
+  ],
+  kpis_ytd:{avg_daily_spend:40906,work_orders_completed:847,work_orders_active:63,work_orders_pending:28,miles_of_swale_maintained:142,linear_ft_pipe_cleaned:48600,tons_debris_removed:1840,water_samples_taken:312,emergency_responses:14}
+};
+
+function haversine(la1,lo1,la2,lo2) {
+  const R=6371000,d2r=Math.PI/180,dLa=(la2-la1)*d2r,dLo=(lo2-lo1)*d2r;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*d2r)*Math.cos(la2*d2r)*Math.sin(dLo/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function getTasksNear(lat,lng,radius) {
+  return (cache.tasks||[]).filter(t=>t.Latitude&&t.Longitude&&haversine(lat,lng,t.Latitude,t.Longitude)<=radius);
+}
+
+// ══════════════════════════════════════════════════════
+//  QUESTION ROUTER
+// ══════════════════════════════════════════════════════
+const ERP_KW = ['budget','spend','spending','cost','money','fund','how much','canal','dredg','drain','pipe','culvert',
+  'swale','flood control','pump','water quality','sampling','vendor','contractor','work order','program',
+  'monthly','annual','kpi','performance','completed','active','pending','who does','what does','how many'];
+const ADDR_KW = ['flood zone','near me','my property','my address','parcel','my home','nearby','500','zone ae','zone x'];
+
+function classify(text) {
+  const lo = text.toLowerCase();
+  // Explicit address keywords → address search
+  if (ADDR_KW.some(k => lo.includes(k))) return 'address';
+  // Looks like an address (has digits + common street words)
+  if (/\d+/.test(text) && /(blvd|st|ave|rd|dr|ln|ct|way|trail|circle|pl)\b/i.test(text)) return 'address';
+  // ERP keywords → ERP
+  if (ERP_KW.some(k => lo.includes(k))) return 'erp';
+  // Default: if it has digits it's probably an address, otherwise ERP
+  return /\d/.test(text) ? 'address' : 'erp';
+}
+
+function erpTopic(text) {
+  const lo = text.toLowerCase();
+  if (/vendor|contractor|who does|company|supplier/.test(lo)) return 'vendors';
+  if (/work order|project|current|active|pending|ongoing/.test(lo)) return 'workorders';
+  if (/canal|dredg/.test(lo)) return 'program_canal';
+  if (/drain|pipe|culvert|inlet/.test(lo)) return 'program_drain';
+  if (/swale/.test(lo)) return 'program_swale';
+  if (/flood control|pump/.test(lo)) return 'program_flood';
+  if (/water quality|sampling|npdes/.test(lo)) return 'program_wq';
+  if (/program|breakdown|detail/.test(lo)) return 'programs';
+  if (/kpi|performance|statistic|metric|how many/.test(lo)) return 'kpis';
+  if (/monthly|month|trend/.test(lo)) return 'monthly';
+  return 'overview'; // default: budget overview
+}
+
+// ══════════════════════════════════════════════════════
+//  UI HELPERS
+// ══════════════════════════════════════════════════════
+function setStatus(state, text) {
+  document.getElementById('statusDot').className = 'status-dot'+(state==='loading'?' loading':state==='error'?' error':'');
+  document.getElementById('statusLbl').textContent = text;
+}
+let hasMessages = false;
+const inner = document.getElementById('inner');
+const msgsEl = document.getElementById('msgs');
+function hideWelcome() {
+  if(!hasMessages){document.getElementById('welcome')?.remove();hasMessages=true;}
+}
+function scrollDown(){setTimeout(()=>{msgsEl.scrollTop=msgsEl.scrollHeight;},60)}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function fmt(n){return(n||0).toLocaleString('en-US',{maximumFractionDigits:0})}
+function fmtM(n){return '$'+(Math.abs(n)/1e6).toFixed(1)+'M'}
+
+function addUserMsg(txt) {
+  hideWelcome();
+  const d=document.createElement('div');d.className='msg msg-user';
+  d.innerHTML=`<span class="msg-user-bbl">${esc(txt)}</span>`;
+  inner.appendChild(d);scrollDown();
+}
+
+function createBotMsg() {
+  hideWelcome();
+  const uid = Date.now();
+  const wrap=document.createElement('div');wrap.className='msg msg-bot';
+  wrap.innerHTML=`<div class="bot-gem">✦</div><div class="bot-body"><div class="bot-name">CitiCode</div><div class="steps" id="st${uid}"></div><div class="bot-content" id="bc${uid}"></div></div>`;
+  inner.appendChild(wrap);
+  const stepsEl=document.getElementById(`st${uid}`);
+  const contentEl=document.getElementById(`bc${uid}`);
+  contentEl.innerHTML='<div class="thinking"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  scrollDown();
+
+  function addStep(id,text) {
+    const s=document.createElement('div');s.className='step loading';s.dataset.id=id;
+    s.innerHTML=`<span class="step-ico">⟳</span><span class="step-txt">${esc(text)}</span><span class="spin"></span>`;
+    stepsEl.appendChild(s);scrollDown();
+  }
+  function doneStep(id,text,ok=true) {
+    const s=stepsEl.querySelector(`[data-id="${id}"]`);if(!s)return;
+    s.className='step '+(ok?'done':'error');
+    s.innerHTML=`<span class="step-ico">${ok?'✓':'✗'}</span><span class="step-txt">${esc(text)}</span>`;scrollDown();
+  }
+  function appendContent(html) {
+    const d=document.createElement('div');d.innerHTML=html;
+    contentEl.appendChild(d.firstElementChild||d);scrollDown();
+  }
+  function clearThinking(){const t=contentEl.querySelector('.thinking');if(t)t.remove();}
+
+  return {addStep,doneStep,appendContent,clearThinking,contentEl};
+}
+
+// ══════════════════════════════════════════════════════
+//  ERP ANSWER ENGINE
+// ══════════════════════════════════════════════════════
+function answerERP(question, bot) {
+  const erp = cache.erp || INLINE_ERP;
+  const topic = erpTopic(question);
+  bot.addStep('erp','Reading county budget data…');
+  bot.clearThinking();
+
+  switch (topic) {
+    case 'overview': case 'monthly': return erpOverview(erp, bot, topic);
+    case 'programs': return erpPrograms(erp, bot, null);
+    case 'program_canal': return erpPrograms(erp, bot, 'SW-CANAL');
+    case 'program_drain': return erpPrograms(erp, bot, 'SW-DRAIN');
+    case 'program_swale': return erpPrograms(erp, bot, 'SW-SWALE');
+    case 'program_flood': return erpPrograms(erp, bot, 'SW-FLOOD');
+    case 'program_wq':    return erpPrograms(erp, bot, 'SW-WQ');
+    case 'vendors':       return erpVendors(erp, bot);
+    case 'workorders':    return erpWorkOrders(erp, bot);
+    case 'kpis':          return erpKPIs(erp, bot);
+  }
+}
+
+function erpOverview(erp, bot, topic) {
+  const b = erp.budget_summary;
+  const daily = Math.round(b.spent_ytd / 365);
+  bot.doneStep('erp', `FY2025-2026 budget loaded · ${b.pct_spent}% utilized`);
+
+  bot.appendContent(`<div class="narrative">
+    Sarasota County's Stormwater Division has a total FY2025-2026 budget of <strong>${fmtM(b.total_budget_fy)}</strong>.
+    As of ${b.last_updated}, they have spent <em>$${fmt(b.spent_ytd)}</em> — that's <strong>${b.pct_spent}%</strong> of the annual budget,
+    averaging <em>$${fmt(daily)}/day</em> year-to-date. <strong>$${fmt(b.available)}</strong> remains available for the rest of the fiscal year.
+  </div>`);
+
+  // Overall budget bar
+  const fillCls = b.pct_spent > 90 ? 'over' : b.pct_spent > 75 ? 'warn' : '';
+  bot.appendContent(`<div class="erp-card">
+    <div class="erp-card-head"><h3>💰 FY2025-2026 Budget — ${b.department}</h3><span class="fy">${b.dept_code}</span></div>
+    <div class="budget-bar-wrap">
+      <div class="budget-bar-label"><span>Spent: $${fmt(b.spent_ytd)}</span><span>Budget: ${fmtM(b.total_budget_fy)}</span></div>
+      <div class="budget-bar"><div class="budget-bar-fill ${fillCls}" style="width:${b.pct_spent}%"></div></div>
+    </div>
+    <table class="dt" style="margin-top:10px">
+      <tr><td>Total FY Budget</td><td class="cv">${fmtM(b.total_budget_fy)}</td></tr>
+      <tr><td>Spent YTD</td><td class="cv">$${fmt(b.spent_ytd)}</td></tr>
+      <tr><td>Encumbered</td><td>$${fmt(b.encumbered)}</td></tr>
+      <tr><td>Available</td><td class="cv">$${fmt(b.available)}</td></tr>
+      <tr><td>Daily average (YTD)</td><td>$${fmt(daily)}/day</td></tr>
+    </table>
+  </div>`);
+
+  if (topic === 'monthly') {
+    // Monthly bar chart (pure CSS)
+    const months = erp.monthly_spending;
+    const maxM = Math.max(...months.map(m => m.total));
+    const bars = months.map(m => {
+      const pct = (m.total/maxM*100).toFixed(0);
+      return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:0">
+        <div style="font-size:9px;color:var(--t3);margin-bottom:3px">$${(m.total/1e3).toFixed(0)}k</div>
+        <div style="height:60px;width:100%;display:flex;align-items:flex-end">
+          <div style="width:100%;background:linear-gradient(180deg,#4285f4,#9c5df6);border-radius:4px 4px 0 0;height:${pct}%;min-height:4px"></div>
+        </div>
+        <div style="font-size:9px;color:var(--t3);margin-top:3px;text-align:center">${m.label}</div>
+      </div>`;
+    }).join('');
+    bot.appendContent(`<div class="erp-card">
+      <div class="erp-card-head"><h3>📅 Monthly Spending</h3></div>
+      <div style="display:flex;gap:4px;align-items:flex-end;padding:4px 0">${bars}</div>
+    </div>`);
+  }
+}
+
+function erpPrograms(erp, bot, filterID) {
+  const progs = filterID ? erp.programs.filter(p => p.id === filterID) : erp.programs;
+  const prog = progs[0];
+  if (filterID && prog) {
+    bot.doneStep('erp', `${prog.name} — ${prog.pct}% of budget spent`);
+    bot.appendContent(`<div class="narrative">
+      The <strong>${prog.name}</strong> program has a FY budget of <strong>${fmtM(prog.budget)}</strong>.
+      So far, <em>$${fmt(prog.spent_ytd)}</em> has been spent (<strong>${prog.pct}%</strong>).
+      Activities include: ${prog.activities.map(a=>`<span class="pill p-blue">${esc(a)}</span>`).join(' ')}.
+    </div>`);
+    const fillCls = prog.pct > 90 ? 'over' : prog.pct > 75 ? 'warn' : '';
+    bot.appendContent(`<div class="erp-card">
+      <div class="budget-bar-wrap">
+        <div class="budget-bar-label"><span>Spent: $${fmt(prog.spent_ytd)}</span><span>Budget: ${fmtM(prog.budget)}</span></div>
+        <div class="budget-bar"><div class="budget-bar-fill ${fillCls}" style="width:${prog.pct}%"></div></div>
+      </div>
+    </div>`);
+  } else {
+    bot.doneStep('erp', `${erp.programs.length} active stormwater programs`);
+    const totalBudget = erp.programs.reduce((s,p)=>s+p.budget,0);
+    const totalSpent  = erp.programs.reduce((s,p)=>s+p.spent_ytd,0);
+    bot.appendContent(`<div class="narrative">
+      Sarasota County runs <strong>${erp.programs.length} stormwater programs</strong> with a combined budget of <em>${fmtM(totalBudget)}</em>.
+      County-wide, <strong>$${fmt(totalSpent)}</strong> has been spent this fiscal year across all programs.
+    </div>`);
+    const COLORS = ['#1a73e8','#9c5df6','#1e8e3e','#f9ab00','#e37400'];
+    const rows = erp.programs.map((p,i) => {
+      const fillCls = p.pct>90?'over':p.pct>75?'warn':'';
+      return `<div class="prog-row">
+        <span class="prog-name">${esc(p.name)}</span>
+        <div class="prog-bar-wrap"><div class="prog-bar"><div class="prog-bar-fill ${fillCls}" style="width:${p.pct}%;background:${COLORS[i%5]}"></div></div></div>
+        <span class="prog-pct">${p.pct}%</span>
+        <span class="prog-amt">${fmtM(p.spent_ytd)}</span>
+      </div>`;
+    }).join('');
+    bot.appendContent(`<div class="erp-card"><div class="erp-card-head"><h3>📊 Programs Breakdown</h3><span class="fy">FY25-26 YTD</span></div>${rows}</div>`);
+  }
+}
+
+function erpVendors(erp, bot) {
+  bot.doneStep('erp', `Top ${erp.top_vendors.length} contractors · YTD`);
+  const total = erp.top_vendors.reduce((s,v)=>s+v.ytd_paid,0);
+  bot.appendContent(`<div class="narrative">
+    The top <strong>${erp.top_vendors.length} contractors</strong> account for <em>$${fmt(total)}</em> in payments this fiscal year.
+    The largest is <strong>${esc(erp.top_vendors[0].name)}</strong> (${esc(erp.top_vendors[0].category)}) at <em>$${fmt(erp.top_vendors[0].ytd_paid)}</em>.
+  </div>`);
+  const rows = erp.top_vendors.map((v,i) => `<div class="vendor-row">
+    <span class="vendor-rank">#${i+1}</span>
+    <span class="vendor-name">${esc(v.name)}<br><span class="vendor-cat">${esc(v.category)}</span></span>
+    <span class="vendor-amt">$${fmt(v.ytd_paid)}</span>
+  </div>`).join('');
+  bot.appendContent(`<div class="erp-card"><div class="erp-card-head"><h3>🏗️ Top Contractors</h3><span class="fy">YTD Payments</span></div>${rows}</div>`);
+}
+
+function erpWorkOrders(erp, bot) {
+  const active = erp.work_orders_recent.filter(w=>w.status==='In Progress');
+  const pending = erp.work_orders_recent.filter(w=>w.status==='Pending');
+  const done = erp.work_orders_recent.filter(w=>w.status==='Completed');
+  bot.doneStep('erp', `${active.length} active · ${pending.length} upcoming · ${done.length} completed`);
+  bot.appendContent(`<div class="narrative">
+    Currently <strong>${active.length} work orders are active</strong>, with <strong>${pending.length} more scheduled</strong> to start soon.
+    ${done.length > 0 ? `${done.length} were recently completed.` : ''}
+  </div>`);
+  const rows = erp.work_orders_recent.map(w => {
+    const cls = w.status==='Completed'?'p-green':w.status==='In Progress'?'p-yellow':'p-blue';
+    const pct = w.budget > 0 ? Math.round(w.spent/w.budget*100) : 0;
+    return `<div class="wo-row">
+      <div class="wo-title">${esc(w.description)}</div>
+      <div class="wo-meta">${esc(w.wo)} · ${esc(w.vendor)}</div>
+      <div class="wo-row2">
+        <span class="pill ${cls}">${esc(w.status)}</span>
+        <span style="font-size:12px;color:var(--t2)">${esc(w.start)}${w.end_est?' → '+esc(w.end_est):''}</span>
+      </div>
+      ${w.budget>0?`<div style="margin-top:5px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3);margin-bottom:3px"><span>Spent $${fmt(w.spent)}</span><span>Budget $${fmt(w.budget)}</span></div>
+        <div class="budget-bar"><div class="budget-bar-fill${pct>90?' over':pct>75?' warn':''}" style="width:${Math.min(pct,100)}%"></div></div>
+      </div>`:''}
+    </div>`;
+  }).join('');
+  bot.appendContent(`<div class="erp-card"><div class="erp-card-head"><h3>📋 Recent Work Orders</h3></div><div class="tl">${rows}</div></div>`);
+}
+
+function erpKPIs(erp, bot) {
+  const k = erp.kpis_ytd;
+  bot.doneStep('erp', 'YTD performance metrics loaded');
+  bot.appendContent(`<div class="narrative">
+    Sarasota County's stormwater team has <strong>completed ${fmt(k.work_orders_completed)} work orders</strong> this fiscal year
+    while maintaining <strong>${k.miles_of_swale_maintained} miles of roadside swales</strong>, cleaning <strong>${fmt(k.linear_ft_pipe_cleaned)} ft of pipe</strong>,
+    and removing <strong>${fmt(k.tons_debris_removed)} tons of debris</strong>.
+    The team responded to <strong>${k.emergency_responses} emergency events</strong>.
+  </div>`);
+  bot.appendContent(`<div class="erp-card">
+    <div class="erp-card-head"><h3>📈 Key Performance Indicators · YTD</h3></div>
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="kpi-val">${fmt(k.work_orders_completed)}</div><div class="kpi-lbl">WOs Completed</div></div>
+      <div class="kpi-box"><div class="kpi-val">${k.work_orders_active}</div><div class="kpi-lbl">Active Work Orders</div></div>
+      <div class="kpi-box"><div class="kpi-val">${k.miles_of_swale_maintained}</div><div class="kpi-lbl">Miles Swale Maintained</div></div>
+      <div class="kpi-box"><div class="kpi-val">${fmt(k.linear_ft_pipe_cleaned)}</div><div class="kpi-lbl">Ft Pipe Cleaned</div></div>
+      <div class="kpi-box"><div class="kpi-val">${fmt(k.tons_debris_removed)}</div><div class="kpi-lbl">Tons Debris Removed</div></div>
+      <div class="kpi-box"><div class="kpi-val">${k.water_samples_taken}</div><div class="kpi-lbl">Water Samples</div></div>
+    </div>
+  </div>`);
+}
+
+// ══════════════════════════════════════════════════════
+//  MAP OFFER — show on demand
+// ══════════════════════════════════════════════════════
+let _lastMapData = null;
+
+function showParcelOnMap(data) {
+  if (!data) return;
+  clearMapLayers();
+  if (data.geom?.rings) {
+    addPoly(data.geom.rings[0].map(c=>[c[1],c[0]]), '#1a73e8', data.parcel.FULLADDRESS||'Property');
+  }
+  (data.nearby||[]).forEach(t => {
+    const col = t.Status==='Completed'?'#1e8e3e':t.Status==='In Progress'?'#f9ab00':'#d93025';
+    addPin(t.Latitude, t.Longitude, col, `${t.Activity||'Task'} · ${t.Status||'?'}`);
+  });
+  fitMap();
+  // Brief glow on the minimap
+  const mm = document.querySelector('.minimap');
+  mm.style.boxShadow = '0 0 0 4px rgba(66,133,244,.5), 0 8px 28px rgba(0,0,0,.16)';
+  setTimeout(() => { mm.style.boxShadow = ''; }, 1000);
+}
+
+function mapOfferBtn(data, label) {
+  const id = 'mo'+Date.now();
+  _lastMapData = data;
+  const d = document.createElement('div');
+  d.innerHTML = `<button id="${id}" onclick="showParcelOnMap(_lastMapData);this.textContent='✓ Shown on map';this.disabled=true;"
+    style="display:flex;align-items:center;gap:7px;margin-top:8px;padding:8px 16px;border:1.5px solid #a8c7fa;border-radius:20px;background:var(--bl);color:var(--gb);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .15s"
+    onmouseover="this.style.background='#d2e3fc'" onmouseout="this.style.background='var(--bl)'">
+    📍 ${esc(label)}
+  </button>`;
+  return d.firstElementChild;
+}
+
+// ══════════════════════════════════════════════════════
+//  ADDRESS SEARCH
+// ══════════════════════════════════════════════════════
+async function runSearch(address) {
+  const bot = createBotMsg();
+  document.getElementById('sendBtn').disabled = true;
+  setStatus('loading','Searching…');
+
+  bot.addStep('parcel','Searching parcel database…');
+  let parcel, geom;
+  try {
+    const r = await fetch(`https://services3.arcgis.com/icrWMv7eBkctFu1f/arcgis/rest/services/ParcelHosted/FeatureServer/0/query?where=FULLADDRESS+like+'%25${encodeURIComponent(address)}%25'&outFields=*&returnGeometry=true&f=json&resultRecordCount=5`);
+    const d = await r.json();
+    if (!d.features?.length) {
+      bot.doneStep('parcel','Address not found',false);
+      bot.clearThinking();
+      bot.appendContent('<div class="err">❌ I couldn\'t find that address. Try e.g. <strong>SARASOTA CENTER BLVD SARASOTA</strong>.</div>');
+      document.getElementById('sendBtn').disabled=false;setStatus('ready','Ready');return;
+    }
+    parcel=d.features[0].attributes;geom=d.features[0].geometry;
+    bot.doneStep('parcel',`Found: ${parcel.FULLADDRESS||address}`);
+  } catch(e) {
+    bot.doneStep('parcel','Parcel lookup failed',false);bot.clearThinking();
+    bot.appendContent(`<div class="err">❌ ${esc(e.message)}</div>`);
+    document.getElementById('sendBtn').disabled=false;setStatus('ready','Ready');return;
+  }
+
+  bot.clearThinking();
+  const yb=parcel.YRBL?` built in <strong>${parcel.YRBL}</strong>,`:'';
+  const mv=(parcel.JUST||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+  bot.appendContent(`<div class="narrative">Found your property at <strong>${esc(parcel.FULLADDRESS||address)}</strong>.${yb} Market value: <em>${mv}</em>, lot size: <strong>${fmt(parcel.GRND_AREA)} sqft</strong>, zoning: <strong>${esc(parcel.ZONING||'N/A')}</strong>.
+    <table class="dt" style="margin-top:8px">
+      <tr><td>Assessed Value</td><td>$${fmt(parcel.ASSD)}</td></tr>
+      <tr><td>Living Area</td><td>${fmt(parcel.LIVING)} sqft</td></tr>
+    </table>
+  </div>`);
+
+  // Flood zone
+  bot.addStep('flood','Checking FEMA flood zone…');
+  const cx=geom.rings[0][0][0],cy=geom.rings[0][0][1];
+  try {
+    const r=await fetch(`https://ags3.scgov.net/server/rest/services/Hosted/FEMAFloodZone/FeatureServer/0/query?where=1%3D1&geometry=${cx},${cy}&geometryType=esriGeometryPoint&inSR=4326&outFields=FLD_ZONE,FLOOD_ZONE,BF_ELEV,STATIC_BFE&returnGeometry=false&f=json&resultRecordCount=1`,{signal:AbortSignal.timeout(7000)});
+    const d=await r.json();
+    if(d.features?.length){
+      const fz=d.features[0].attributes;
+      const zone=fz.FLD_ZONE||fz.FLOOD_ZONE||'?';
+      const bfe=fz.BF_ELEV||fz.STATIC_BFE;
+      const info={X:['Minimal flood risk','p-green','✅'],AE:['100-year floodplain — flood insurance may be required','p-yellow','⚠️'],A:['100-year floodplain','p-yellow','⚠️'],VE:['Coastal high hazard area','p-red','🚨'],AH:['Shallow flooding','p-yellow','⚠️']}[zone]||['Unknown — consult FEMA','p-yellow','❓'];
+      bot.doneStep('flood',`Zone ${zone} · ${info[0].split(' — ')[0]}`);
+      bot.appendContent(`<div class="narrative">${info[2]} Your property is in <span class="pill ${info[1]}">Zone ${esc(zone)}</span> — <strong>${esc(info[0])}</strong>.${bfe?` Base flood elevation: <strong>${bfe} ft</strong>.`:''}</div>`);
+    } else {
+      bot.doneStep('flood','FEMA server unavailable',false);
+      bot.appendContent(`<div class="narrative">FEMA flood zone server unavailable. <a href="https://experience.arcgis.com/experience/48741ab2a7b24c0fb5f360d0f40824d5" target="_blank">Check official FEMA map ↗</a></div>`);
+    }
+  } catch {
+    bot.doneStep('flood','FEMA unavailable',false);
+    bot.appendContent(`<div class="narrative"><a href="https://experience.arcgis.com/experience/48741ab2a7b24c0fb5f360d0f40824d5" target="_blank">Open official FEMA flood map ↗</a></div>`);
+  }
+
+  // Nearby tasks (from cache)
+  const cLat=geom.rings[0].reduce((s,c)=>s+c[1],0)/geom.rings[0].length;
+  const cLng=geom.rings[0].reduce((s,c)=>s+c[0],0)/geom.rings[0].length;
+  let nearbyTasks = [];
+  if(cache.tasks!==null){
+    bot.addStep('tasks','Finding nearby maintenance work…');
+    nearbyTasks=getTasksNear(cLat,cLng,500);
+    bot.doneStep('tasks',`${nearbyTasks.length} task${nearbyTasks.length!==1?'s':''} within 500m`);
+    if(nearbyTasks.length>0){
+      const done=nearbyTasks.filter(t=>t.Status==='Completed').length;
+      const wip=nearbyTasks.filter(t=>t.Status==='In Progress').length;
+      const totalCost=nearbyTasks.reduce((s,t)=>s+(t.TotalCost||0),0);
+      let rows=nearbyTasks.slice(0,5).map(t=>{
+        const cls=t.Status==='Completed'?'p-green':t.Status==='In Progress'?'p-yellow':'p-red';
+        return `<div class="ti"><div class="ti-name">${esc(t.Activity||'?')}</div><div class="ti-meta">${esc(t.Street||t.LocationDescription||'')}${t.City?' · '+esc(t.City):''}</div><div class="ti-row"><span class="pill ${cls}">${esc(t.Status||'?')}</span>${t.TotalCost?`<span style="font-size:12px;color:var(--gb);font-weight:600">$${t.TotalCost.toFixed(2)}</span>`:''}</div></div>`;
+      }).join('');
+      if(nearbyTasks.length>5) rows+=`<div style="font-size:12px;color:var(--t3);padding:6px 0">…and ${nearbyTasks.length-5} more</div>`;
+      bot.appendContent(`<div class="narrative">There are <strong>${nearbyTasks.length} maintenance tasks</strong> within 500m — <span class="pill p-green">${done} completed</span> <span class="pill p-yellow">${wip} in progress</span>. Total cost: <em>$${fmt(totalCost)}</em>.<div class="tl">${rows}</div></div>`);
+    } else {
+      bot.appendContent(`<div class="narrative">No maintenance tasks found within 500m of this property.</div>`);
+    }
+  }
+
+  // Cost summary
+  if(cache.costs){
+    const s=cache.costs,t=s.Total||0;
+    bot.appendContent(`<div class="narrative">💰 County-wide stormwater spending last 30 days: <em>$${fmt(t)}</em> — <em>$${fmt(t/30)}/day</em> average across ${fmt(s.Count)} tasks.</div>`);
+  }
+
+  // Map offer button
+  const mapData = { parcel, geom, nearby: nearbyTasks };
+  const label = nearbyTasks.length > 0
+    ? `Show property + ${nearbyTasks.length} nearby tasks on map`
+    : 'Show property on map';
+  bot.contentEl.appendChild(mapOfferBtn(mapData, label));
+  scrollDown();
+
+  document.getElementById('sendBtn').disabled=false;
+  setStatus('ready',`Ready · ${cache.tasks?.length||0} tasks cached`);
+}
+
+// ══════════════════════════════════════════════════════
+//  INPUT ROUTING
+// ══════════════════════════════════════════════════════
+document.getElementById('addr').addEventListener('keydown',e=>{if(e.key==='Enter')handleInput()});
+
+function handleInput() {
+  const val = document.getElementById('addr').value.trim();
+  if(!val){document.getElementById('addr').placeholder='⚠️ Enter an address or question…';return;}
+  const type = classify(val);
+  if (type === 'erp') {
+    addUserMsg(val);
+    const bot = createBotMsg();
+    answerERP(val, bot);
+  } else {
+    addUserMsg('📍 '+val);
+    runSearch(val);
+  }
+}
+
+function q(question) {
+  const addr = document.getElementById('addr').value.trim();
+  const type = classify(question);
+  if (type === 'erp') {
+    addUserMsg(question);
+    const bot = createBotMsg();
+    answerERP(question, bot);
+  } else {
+    if(!addr){document.getElementById('addr').placeholder='⚠️ Enter your address first…';document.getElementById('addr').focus();return;}
+    addUserMsg(question);
+    runSearch(addr);
+  }
+}
+
+function resetChat() {
+  inner.innerHTML=`<div class="welcome" id="welcome">
+    <div class="welcome-gem">✦</div>
+    <h1>Hello! I'm <span style="background:linear-gradient(135deg,#1a73e8,#9c5df6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">CitiCode</span>.</h1>
+    <p>Ask about your Sarasota property, nearby maintenance work, or county spending — no technical knowledge needed.</p>
+    <div class="sug-grid">
+      <div class="sug" onclick="q('What flood zone is my property in?')"><span class="sug-tag tag-addr">📍 needs address</span><span class="sug-i">🌊</span><div class="sug-t">My flood zone</div><div class="sug-d">FEMA risk for your address</div></div>
+      <div class="sug" onclick="q('Is there maintenance work near me?')"><span class="sug-tag tag-addr">📍 needs address</span><span class="sug-i">🚜</span><div class="sug-t">Work near my home</div><div class="sug-d">Active tasks within 500m</div></div>
+      <div class="sug erp-sug" onclick="q('What is the stormwater budget?')"><span class="sug-tag tag-erp">💬 just ask</span><span class="sug-i">💰</span><div class="sug-t">County budget</div><div class="sug-d">How much Sarasota spends</div></div>
+      <div class="sug erp-sug" onclick="q('What maintenance programs are active?')"><span class="sug-tag tag-erp">💬 just ask</span><span class="sug-i">📊</span><div class="sug-t">Active programs</div><div class="sug-d">Canal, drainage, swale & more</div></div>
+    </div>
+  </div>`;
+  hasMessages=false;clearMapLayers();map.setView(SARASOTA,13);
+}
+
+// ══════════════════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════════════════
+window.addEventListener('load', preload);
+</script>
+</body>
+</html>
